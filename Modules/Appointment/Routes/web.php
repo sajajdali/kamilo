@@ -60,6 +60,11 @@ Route::group([
     Route::get('voip-connection', 'VoipConnectionController@edit')->name('voip_connection.edit');
     Route::post('voip-connection', 'VoipConnectionController@update')->name('voip_connection.update');
 
+    // پرونده کامل بیمار (همان داده‌های API پرونده + پیامک‌ها، ویرایش و یادداشت)
+    Route::get('patients/{user}/file', 'PatientFileController@show')->name('patient_file.show');
+    Route::post('patients/{user}/file/profile', 'PatientFileController@updateProfile')->name('patient_file.profile');
+    Route::post('patients/{user}/file/notes', 'PatientFileController@storeNote')->name('patient_file.note');
+
     // پاپ‌آپ تماس ورودی
     Route::get('incoming-calls/active', 'IncomingCallController@active')->name('incoming_calls.active');
     Route::post('incoming-calls/pusher-auth', 'IncomingCallController@pusherAuth')->name('incoming_calls.pusher_auth');

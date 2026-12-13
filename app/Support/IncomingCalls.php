@@ -206,7 +206,7 @@ class IncomingCalls
                 'fileNo' => $d['file_no'] !== '' ? $d['file_no'] : (string) $user->id,
                 'appointmentsCount' => (int) $d['appointments_received_count'],
                 'nextAppointment' => self::nextLabel($d['next_appointment'] ?? null),
-                'url' => route('admin.user.edit', $user->id, false),
+                'url' => route('admin.patient_file.show', $user->id, false),
             ];
         } catch (\Throwable $e) {
             Log::warning('incoming call patient lookup failed: ' . $e->getMessage());
