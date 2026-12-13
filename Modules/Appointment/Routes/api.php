@@ -22,4 +22,5 @@ Route::group([
     Route::get('patients/{id}/dossier', 'VoipAppointmentController@dossier')->where('id', '[0-9]+');
     Route::get('route-owner/{phone}', 'VoipAppointmentController@routeOwner')->where('phone', '.*');
     Route::post('call-events', 'VoipCallEventController@store');
+    Route::post('call-history/import', 'VoipCallEventController@import');
 });

@@ -10,6 +10,8 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Modules\Appointment\Entities\AppointmentUser;
+use Modules\Appointment\Entities\VoipCall;
+use Illuminate\Support\Facades\Schema;
 use Modules\Appointment\Http\Controllers\Voip\VoipAppointmentController;
 
 /**
@@ -115,6 +117,32 @@ class PatientFileController extends Controller
             }
         }
 
+        // Call history (stored from the call center's call.ended webhook).
+        $calls = collect();
+        if (Schema::hasTable('voip_calls')) {
+            $norm = app(VoipAppointmentController::class);
+            $callPhones = array_values(array_unique(array_filter(array_map(function ($p) use ($norm) {
+                return $norm->normalizePhone($p);
+            }, $phones))));
+            $calls = VoipCall::whereIn('phone', $callPhones ?: ['-'])->orderByDesc('started_at')->orderByDesc('id')->get();
+        }
+        $answered = $calls->filter(function ($c) {
+            return in_array($c->status, ['answered', 'transferred']) && $c->talk_seconds > 0;
+        });
+        $callStats = [
+            'total' => $calls->count(),
+            'inbound' => $calls->where('direction', 'inbound')->count(),
+            'outbound' => $calls->where('direction', 'outbound')->count(),
+            'answered' => $answered->count(),
+            'missed' => $calls->where('direction', 'inbound')->whereIn('status', ['missed', 'voicemail'])->count(),
+            'talk' => (int) $calls->sum('talk_seconds'),
+            'avg_talk' => $answered->count() ? (int) round($answered->avg('talk_seconds')) : 0,
+            'avg_wait' => $calls->where('direction', 'inbound')->count() ? (int) round($calls->where('direction', 'inbound')->avg('wait_seconds')) : 0,
+            'last' => $calls->first(),
+            'first' => $calls->last(),
+            'last_answered' => $answered->first(),
+        ];
+
         $smsTemplates = [];
         foreach ($templates as $key => $text) {
             $smsTemplates[] = ['key' => $key, 'title' => $this->templateTitle($key), 'text' => $this->templatePreview($text)];
@@ -128,6 +156,8 @@ class PatientFileController extends Controller
             'notes' => $notes,
             'zibayar' => $zibayar,
             'smsTemplates' => $smsTemplates,
+            'calls' => $calls,
+            'callStats' => $callStats,
             'profile' => [
                 'first_name' => (string) $user->first_name,
                 'last_name' => (string) $user->last_name,
