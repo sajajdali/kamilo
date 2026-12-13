@@ -164,6 +164,62 @@ class VoipAppointmentController extends Controller
     }
 
     /**
+     * Who should take this caller's call: the staff member who booked their latest
+     * appointment whose referrer (کد معرف) is «زیبایار», and that person's phone extension.
+     * Kept small and fast: the call center asks at the very start of each inbound call.
+     * GET /api/external-api/voip/v1/route-owner/{phone}
+     */
+    public function routeOwner(Request $request, $phone)
+    {
+        $ctx = $this->auth($request);
+        $phone = $this->normalizePhone($phone);
+        $none = ['ok' => true, 'found' => false, 'ext' => null];
+        if (!preg_match('/^09\d{9}$/', $phone)) {
+            return response()->json($none);
+        }
+        $userIds = User::where('mobile', $phone)->pluck('id');
+        if ($userIds->isEmpty()) {
+            return response()->json($none);
+        }
+        $q = AppointmentUser::query()
+            ->whereIn('user_id', $userIds)
+            ->whereNotNull('agent_id')
+            ->orderByDesc('year')->orderByDesc('month')->orderByDesc('day')->orderByDesc('id')
+            ->limit(300);
+        if ($ctx['doctor_id']) {
+            $q->where('doctor_id', $ctx['doctor_id']);
+        }
+        foreach ($q->get(['id', 'user_id', 'agent_id', 'doctor_id', 'year', 'month', 'day', 'detail']) as $a) {
+            $detail = is_array($a->detail) ? $a->detail : [];
+            if (!self::isZibayar($detail[AppointmentUser::IDENTIFIERـCODE] ?? '')) {
+                continue;
+            }
+            $agent = User::find($a->agent_id);
+            $ext = $agent ? preg_replace('/\D/', '', strtr((string) $agent->voip_ext, self::DIGITS)) : '';
+
+            return response()->json([
+                'ok' => true,
+                'found' => true,
+                'ext' => $ext !== '' ? $ext : null,
+                'agent_id' => (int) $a->agent_id,
+                'agent_name' => $agent ? trim((string) $agent->full_name) : null,
+                'appointment_id' => $a->id,
+                'appointment_date' => sprintf('%04d/%02d/%02d', $a->year, $a->month, $a->day),
+            ], 200, [], JSON_UNESCAPED_UNICODE);
+        }
+
+        return response()->json($none);
+    }
+
+    /** «زیبایار» with the usual spelling variants (Arabic ي, spaces, ZWNJ). */
+    private static function isZibayar($v): bool
+    {
+        $v = str_replace(['ي', 'ى', ' ', "\u{200C}", "\u{200F}"], ['ی', 'ی', '', '', ''], trim((string) $v));
+
+        return $v === 'زیبایار';
+    }
+
+    /**
      * Same rich dossier by patient user id (scoped to token doctor when set).
      */
     public function dossier(Request $request, $id)
@@ -210,7 +266,7 @@ class VoipAppointmentController extends Controller
         return [(int) $m[1], (int) $m[2], (int) $m[3]];
     }
 
-    private function normalizePhone($phone): string
+    public function normalizePhone($phone): string
     {
         $phone = preg_replace('/\D/', '', strtr((string) $phone, self::DIGITS));
         if (strpos($phone, '98') === 0 && strlen($phone) >= 12) {
@@ -306,7 +362,7 @@ class VoipAppointmentController extends Controller
         ];
     }
 
-    private function buildDossier(User $user, $doctorId, string $phone): array
+    public function buildDossier(User $user, $doctorId, string $phone): array
     {
         $q = AppointmentUser::query()
             ->with(['appointmentPart', 'doctor', 'agent'])

@@ -55,6 +55,8 @@ class UserMeta extends Model {
     CONST SERVICE_DETAIL = "SERVICE_DETAIL";
     CONST ADDRESS = "ADDRESS";
     CONST SECOND_MOBILE = "SECOND_MOBILE";
+    // داخلی تلفن کارمند (زیبایار) در مرکز تماس؛ تماس بیمارِ معرفی‌شده‌ی او به همین داخلی وصل می‌شود
+    CONST VOIP_EXT = "VOIP_EXT";
 
 	public function user() {
 		return $this->belongsTo(User::class);

@@ -849,5 +849,6 @@
         @php
             Eventy::action('cms_admin_foot');
         @endphp
+        @include('admin.layout.incoming-calls')
     </body>
 </html>

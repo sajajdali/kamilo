@@ -20,4 +20,6 @@ Route::group([
     Route::get('appointments', 'VoipAppointmentController@appointments');
     Route::get('patients/by-phone/{phone}', 'VoipAppointmentController@byPhone')->where('phone', '.*');
     Route::get('patients/{id}/dossier', 'VoipAppointmentController@dossier')->where('id', '[0-9]+');
+    Route::get('route-owner/{phone}', 'VoipAppointmentController@routeOwner')->where('phone', '.*');
+    Route::post('call-events', 'VoipCallEventController@store');
 });

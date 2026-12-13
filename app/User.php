@@ -211,6 +211,12 @@ class User extends Authenticatable
         return optional($this->userMetas()->whereMetaKey(UserMeta::SECOND_MOBILE)->first())->meta_value;
     }
 
+    /** Phone extension in the call center (for staff who book appointments). */
+    public function getVoipExtAttribute()
+    {
+        return optional($this->userMetas()->whereMetaKey(UserMeta::VOIP_EXT)->first())->meta_value;
+    }
+
 
     /**
      * Get user wrist

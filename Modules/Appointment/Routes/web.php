@@ -60,6 +60,10 @@ Route::group([
     Route::get('voip-connection', 'VoipConnectionController@edit')->name('voip_connection.edit');
     Route::post('voip-connection', 'VoipConnectionController@update')->name('voip_connection.update');
 
+    // پاپ‌آپ تماس ورودی
+    Route::get('incoming-calls/active', 'IncomingCallController@active')->name('incoming_calls.active');
+    Route::post('incoming-calls/pusher-auth', 'IncomingCallController@pusherAuth')->name('incoming_calls.pusher_auth');
+
 });
 
 Route::group([

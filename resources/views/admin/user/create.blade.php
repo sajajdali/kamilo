@@ -126,7 +126,7 @@
 									</div>
 									<div class="section mb15">
 										<label class="field prepend-icon" for="mobile">
-											<input type="text" value="{{ old('mobile') }}"
+											<input type="text" value="{{ old('mobile', request('mobile')) }}"
 												   placeholder="شماره موبایل"
 												   class="event-name gui-input br-light light rtl" id="mobile"
 												   name="mobile"

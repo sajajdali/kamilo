@@ -156,6 +156,17 @@
 											</label>
 										</div>
 										<div class="section mb15">
+											<label class="field prepend-icon" for="voip_ext">
+												<input type="text" value="{{ old('voip_ext', $user->voip_ext) }}"
+												       placeholder="داخلی تلفن در مرکز تماس (برای زیبایار / ثبت‌کننده نوبت)"
+												       class="event-name gui-input br-light light rtl" id="voip_ext"
+												       name="voip_ext" inputmode="numeric" dir="ltr"
+												       style="text-align: right;">
+												<label class="field-icon" for="voip_ext"><i class="fa fa-headphones"></i>
+												</label>
+											</label>
+										</div>
+										<div class="section mb15">
 											<label class="field prepend-icon" for="national_code">
 												<input type="text" value="{{ old('national_code',$user->national_code) }}"
 

@@ -216,6 +216,7 @@ if(request()->act != null && request()->act == "search"){
             'mobile.unique'       => 'این شماره موبایل قبلا در سایت ثبت شده است',
             'second_mobile.min'   => 'شماره دوم به درستی وارد نشده است',
             'second_mobile.different' => 'شماره دوم باید با شماره اصلی متفاوت باشد',
+            'voip_ext.regex'      => 'داخلی تلفن باید فقط عدد (۲ تا ۶ رقم) باشد',
         ];
 
         $this->validate($request, [
@@ -227,6 +228,7 @@ if(request()->act != null && request()->act == "search"){
                 Rule::unique($user->getTable(), 'mobile')->ignore($user->getKey(), $user->getKeyName()),
             ],
             'second_mobile' => 'nullable|min:11|max:20|different:mobile',
+            'voip_ext'      => 'nullable|regex:/^[0-9]{2,6}$/',
             'password'      => 'confirmed',
             'role'          => 'required',
             'profile_image' => 'image|max:5000',
@@ -281,6 +283,14 @@ if(request()->act != null && request()->act == "search"){
             );
         } else {
             $user->userMetas()->where('meta_key', UserMeta::SECOND_MOBILE)->delete();
+        }
+        if ($request->filled('voip_ext')) {
+            $user->userMetas()->updateOrCreate(
+                ['meta_key' => UserMeta::VOIP_EXT],
+                ['meta_value' => $request->input('voip_ext')]
+            );
+        } elseif ($request->has('voip_ext')) {
+            $user->userMetas()->where('meta_key', UserMeta::VOIP_EXT)->delete();
         }
         $user->userMetas()->updateOrCreate(
             ['meta_key' => UserMeta::BIRTHDAY_MONTH],
