@@ -164,6 +164,78 @@ class VoipAppointmentController extends Controller
     }
 
     /**
+     * Call-center report: every (non-deleted) appointment of many callers at once, with the booking time and who
+     * booked it, so the panel can tell new callers from existing patients and see who booked after a call.
+     * POST /api/external-api/voip/v1/reports/phones  {"phones": ["0912…", …]}  (at most 1000 numbers)
+     * Read-only. created_at is the booking time (ISO 8601, Tehran offset).
+     */
+    public function phonesReport(Request $request)
+    {
+        $ctx = $this->auth($request);
+        $phones = collect((array) $request->input('phones', []))
+            ->map(fn ($p) => $this->normalizePhone($p))
+            ->filter(fn ($p) => preg_match('/^09\d{9}$/', $p))
+            ->unique()->values();
+        abort_if($phones->count() > 1000, 422, 'حداکثر ۱۰۰۰ شماره در هر درخواست');
+
+        $out = [];
+        if ($phones->isEmpty()) {
+            return response()->json(['ok' => true, 'phones' => (object) []]);
+        }
+        $users = User::whereIn('mobile', $phones)->orderBy('id')->get();
+        $phoneOf = [];
+        foreach ($users as $u) {
+            $p = $this->normalizePhone($u->mobile);
+            $phoneOf[$u->id] = $p;
+            if (!isset($out[$p])) {
+                $out[$p] = ['name' => trim((string) $u->full_name) ?: null, 'user_ids' => [], 'appointments' => []];
+            }
+            $out[$p]['user_ids'][] = (int) $u->id;
+            if (!$out[$p]['name'] && trim((string) $u->full_name) !== '') {
+                $out[$p]['name'] = trim((string) $u->full_name);
+            }
+        }
+
+        $q = AppointmentUser::query()
+            ->whereIn('user_id', array_keys($phoneOf))
+            ->where('status', '!=', AppointmentUser::STATUS_DELETED)
+            ->orderBy('created_at')->orderBy('id');
+        if ($ctx['doctor_id']) {
+            $q->where('doctor_id', $ctx['doctor_id']);
+        }
+        $appts = $q->get(['id', 'user_id', 'agent_id', 'doctor_id', 'status', 'visit', 'kind', 'year', 'month', 'day', 'time_from', 'created_at', 'detail']);
+        $agents = User::whereIn('id', $appts->pluck('agent_id')->filter()->unique()->values())->get()->keyBy('id');
+
+        foreach ($appts as $a) {
+            $p = $phoneOf[$a->user_id] ?? null;
+            if (!$p) {
+                continue;
+            }
+            $ag = $a->agent_id ? $agents->get($a->agent_id) : null;
+            $detail = is_array($a->detail) ? $a->detail : [];
+            $out[$p]['appointments'][] = [
+                'id' => (int) $a->id,
+                'created_at' => $a->created_at ? $a->created_at->format('Y-m-d\TH:i:sP') : null,
+                'date' => sprintf('%04d/%02d/%02d', $a->year, $a->month, $a->day),
+                'time' => $a->time_from ? substr((string) $a->time_from, 0, 5) : null,
+                'status' => (int) $a->status,
+                'status_label' => self::STATUS[(int) $a->status] ?? null,
+                'visited' => (int) $a->visit === AppointmentUser::VISIT_VISITED,
+                'kind' => self::KIND[(int) $a->kind] ?? null,
+                'doctor_id' => $a->doctor_id ? (int) $a->doctor_id : null,
+                'agent_id' => $a->agent_id ? (int) $a->agent_id : null,
+                'agent_name' => $ag ? (trim((string) $ag->full_name) ?: null) : null,
+                'agent_ext' => $ag ? (preg_replace('/\D/', '', strtr((string) $ag->voip_ext, self::DIGITS)) ?: null) : null,
+                // the patient booked it themselves (online), not a staff member
+                'self' => $a->agent_id && (int) $a->agent_id === (int) $a->user_id,
+                'referrer' => ($r = trim((string) ($detail[AppointmentUser::IDENTIFIERـCODE] ?? ''))) !== '' ? $r : null,
+            ];
+        }
+
+        return response()->json(['ok' => true, 'phones' => (object) $out], 200, [], JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
      * Who should take this caller's call: the staff member who booked their latest
      * appointment whose referrer (کد معرف) is «زیبایار», and that person's phone extension.
      * Kept small and fast: the call center asks at the very start of each inbound call.
