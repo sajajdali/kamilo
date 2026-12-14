@@ -222,11 +222,14 @@ if(request()->act != null && request()->act == "search"){
         $this->validate($request, [
             'firstname'     => 'required|max:255',
             'lastname'      => 'required|max:255',
-            'mobile'        => [
-                'required',
-                'min:11',
-                Rule::unique($user->getTable(), 'mobile')->ignore($user->getKey(), $user->getKeyName()),
-            ],
+            // the duplicate check only applies when the mobile is changed: some older accounts share a number
+            // (e.g. a staff member and a patient), and editing such a user must not be blocked by it
+            'mobile'        => array_merge(
+                ['required', 'min:11'],
+                $this->normalizeMobile($user->mobile) === $request->input('mobile')
+                    ? []
+                    : [Rule::unique($user->getTable(), 'mobile')->ignore($user->getKey(), $user->getKeyName())]
+            ),
             'second_mobile' => 'nullable|min:11|max:20|different:mobile',
             'voip_ext'      => 'nullable|regex:/^[0-9]{2,6}$/',
             'password'      => 'confirmed',
